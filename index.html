@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Memory Spiel</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Segoe UI', Arial, sans-serif;
+    background: #f0f4f8;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+
+  h1 {
+    color: #1e293b;
+    font-size: 2.2rem;
+    margin-bottom: 8px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+  }
+
+  .subtitle { color: #64748b; font-size: 0.9rem; margin-bottom: 24px; letter-spacing: 1px; }
+
+  .stats { display: flex; gap: 20px; margin-bottom: 24px; }
+
+  .stat {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 10px 28px;
+    text-align: center;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+  }
+
+  .stat-label { font-size: 0.7rem; color: #94a3b8; letter-spacing: 2px; text-transform: uppercase; }
+  .stat-value { font-size: 1.6rem; font-weight: 700; color: #3b82f6; line-height: 1.2; }
+
+  .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 28px; }
+
+  .card { width: 130px; height: 130px; cursor: pointer; perspective: 800px; }
+  .card.matched { cursor: default; }
+  .card.matched .inner { box-shadow: 0 0 0 3px #22c55e; }
+  .card:not(.matched):hover .inner { box-shadow: 0 4px 16px rgba(59,130,246,0.25); }
+
+  .inner {
+    width: 100%; height: 100%;
+    position: relative;
+    transform-style: preserve-3d;
+    transition: transform 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+    border-radius: 0;
+  }
+
+  .card.flipped .inner, .card.matched .inner { transform: rotateY(180deg); }
+
+  .face {
+    position: absolute;
+    width: 100%; height: 100%;
+    border-radius: 0;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+    overflow: hidden;
+  }
+
+  /* ── BACK FACE ── */
+  .back {
+    background: linear-gradient(135deg, #dbeafe, #bfdbfe);
+    border: 2px solid #93c5fd;
+    display: flex; align-items: center; justify-content: center;
+  }
+
+  .back-img { width: 100%; height: 100%; object-fit: cover; border-radius: 0; opacity: 0.85; }
+
+  .back-pattern {
+    width: 78%; height: 78%;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    grid-template-rows: repeat(4, 1fr);
+    gap: 4px; opacity: 0.45;
+  }
+
+  .back-pattern div { background: rgba(59,130,246,0.5); border-radius: 2px; }
+  .back-pattern div:nth-child(odd) { background: rgba(147,197,253,0.7); }
+
+  .back-logo {
+    position: absolute;
+    font-size: 2.2rem;
+    color: rgba(59,130,246,0.9);
+    
+  }
+
+  /* ── FRONT FACE ── */
+  .front { transform: rotateY(180deg); background: #f8f8f8; }
+
+  .front-img {
+    position: absolute; top: 0; left: 0;
+    width: 100%; height: 100%;
+    object-fit: contain;
+  }
+
+  .front-placeholder {
+    position: absolute; top: 0; left: 0;
+    width: 100%; height: 100%;
+    background: linear-gradient(135deg, #e0e7ff, #c7d2fe);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 2.6rem;
+  }
+
+  .card-label {
+    position: absolute; bottom: 0; left: 0;
+    width: 100%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 0.72rem; font-weight: 700; color: #fff;
+    background: rgba(0,0,0,0.52);
+    padding: 5px 6px;
+    text-align: center; line-height: 1.2;
+  }
+
+  .card.matched .front { background: #f0fdf4; }
+  .card.matched .card-label { background: rgba(21,128,61,0.75); }
+
+  button {
+    background: #3b82f6;
+    border: none; color: #ffffff;
+    font-size: 1rem; font-weight: 700;
+    padding: 14px 40px; border-radius: 50px; cursor: pointer;
+    letter-spacing: 2px; text-transform: uppercase;
+    transition: transform 0.15s, box-shadow 0.15s;
+    box-shadow: 0 4px 16px rgba(59,130,246,0.35);
+  }
+
+  button:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(59,130,246,0.45); }
+  button:active { transform: translateY(0); }
+
+  .win-message {
+    display: none; position: fixed; inset: 0;
+    background: rgba(15,23,42,0.55);
+    align-items: center; justify-content: center; z-index: 100;
+  }
+
+  .win-message.show { display: flex; }
+
+  .win-box {
+    background: #ffffff;
+    border: 1px solid #e2e8f0; border-radius: 24px;
+    padding: 50px 60px; text-align: center;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.12);
+  }
+
+  .win-box h2 { color: #1e293b; font-size: 2rem; margin-bottom: 10px; }
+  .win-box p  { color: #64748b; margin-bottom: 28px; font-size: 1.05rem; }
+</style>
+</head>
+<body>
+
+<h1>Evangelisch reformierte Kirchgemeinde Höfe</h1>
+<h2>Memory Spiel</h2>
+<p class="subtitle">Finde alle 8 Paare</p>
+
+<div class="stats">
+  <div class="stat"><div class="stat-label">Züge</div><div class="stat-value" id="moves">0</div></div>
+  <div class="stat"><div class="stat-label">Paare</div><div class="stat-value" id="pairs">0 / 8</div></div>
+</div>
+
+<div class="grid" id="grid"></div>
+<button onclick="restart()">🔀 Neu starten</button>
+
+<div class="win-message" id="winMsg">
+  <div class="win-box">
+    <h2>🎉 Gewonnen!</h2>
+    <p id="winText">Du hast alle Paare gefunden!</p>
+    <button onclick="closeWin()">Nochmal spielen</button>
+  </div>
+</div>
+
+<script>
+// ================================================================
+//  CONFIGURATION — replace the paths below with your own images
+//
+//  backImage
+//    Path to the image shown on ALL card backs (the cover side).
+//    Use null to show the built-in decorative pattern instead.
+//    Example:  const backImage = "images/back.jpg";
+//
+//  PAIRS (8 entries)
+//    image  — path to the front image for this pair.
+//              Use null to show a coloured placeholder instead.
+//    label  — short text shown below the image on every card.
+//
+//  Supported path formats:
+//    Relative  "images/cat.jpg"       (file sits next to this HTML)
+//    Absolute  "/assets/dog.png"
+//    URL       "https://example.com/bird.jpg"
+// ================================================================
+
+const backImage = "bilder/hintergrund.png";
+// const backImage = "images/back.jpg";   ← example
+
+const PAIRS = [
+  { image: "bilder/bibel.jpg", label: "Die Bibel" },   // replace null → "images/bild1.jpg"
+  { image: "bilder/fiiremitdechliine.jpg", label: "Fiire mit de chliine" },
+  { image: "bilder/friedhof.jpg", label: "Friedhof" },
+  { image: "bilder/jugendarbeit.jpg", label: "Jugendarbeit" },
+  { image: "bilder/kinderinderkirche.jpg", label: "Kinder in der Kirche" },
+  { image: "bilder/kirche.jpg", label: "Kirche" },
+  { image: "bilder/kirchgemeindehaus.jpg", label: "Kirchgemeindehaus" },
+  { image: "bilder/verwaltung.jpg", label: "Verwaltung" },
+];
+
+// Placeholder emoji shown when image path is null
+const FALLBACK_EMOJI = ["🌍","🔥","💧","⭐","🎵","🌙","🦋","🌈"];
+
+// ================================================================
+
+let cards = [], flipped = [], matched = 0, moves = 0, locked = false;
+
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function buildGrid() {
+  const grid = document.getElementById("grid");
+  grid.innerHTML = "";
+  cards = [];
+
+  const deck = shuffle(
+    PAIRS.flatMap((pair, idx) => [
+      { ...pair, pairId: idx, fallback: FALLBACK_EMOJI[idx] },
+      { ...pair, pairId: idx, fallback: FALLBACK_EMOJI[idx] },
+    ])
+  );
+
+  deck.forEach((item) => {
+    const card = document.createElement("div");
+    card.className = "card";
+    card.dataset.pairId = item.pairId;
+
+    const backHtml = backImage
+      ? `<img class="back-img" src="${backImage}" alt="Rückseite">`
+      : `<div class="back-pattern">${Array(16).fill("<div></div>").join("")}</div>
+         <div class="back-logo">✦</div>`;
+
+    const frontImgHtml = item.image
+      ? `<img class="front-img" src="${item.image}" alt="${item.label}">`
+      : `<div class="front-placeholder">${item.fallback}</div>`;
+
+    card.innerHTML = `
+      <div class="inner">
+        <div class="face back">${backHtml}</div>
+        <div class="face front">
+          ${frontImgHtml}
+          <div class="card-label">${item.label}</div>
+        </div>
+      </div>`;
+
+    card.addEventListener("click", () => flipCard(card));
+    grid.appendChild(card);
+    cards.push(card);
+  });
+}
+
+function flipCard(card) {
+  if (locked || card.classList.contains("flipped") || card.classList.contains("matched")) return;
+  card.classList.add("flipped");
+  flipped.push(card);
+  if (flipped.length === 2) { moves++; document.getElementById("moves").textContent = moves; checkMatch(); }
+}
+
+function checkMatch() {
+  locked = true;
+  const [a, b] = flipped;
+  if (a.dataset.pairId === b.dataset.pairId) {
+    a.classList.add("matched");
+    b.classList.add("matched");
+    matched++;
+    document.getElementById("pairs").textContent = `${matched} / 8`;
+    flipped = []; locked = false;
+    if (matched === 8) setTimeout(showWin, 500);
+  } else {
+    setTimeout(() => {
+      a.classList.remove("flipped");
+      b.classList.remove("flipped");
+      flipped = []; locked = false;
+    }, 1000);
+  }
+}
+
+function showWin() {
+  document.getElementById("winText").textContent = `Du hast alle 8 Paare in ${moves} Zügen gefunden!`;
+  document.getElementById("winMsg").classList.add("show");
+}
+
+function closeWin() { document.getElementById("winMsg").classList.remove("show"); restart(); }
+
+function restart() {
+  flipped = []; matched = 0; moves = 0; locked = false;
+  document.getElementById("moves").textContent = "0";
+  document.getElementById("pairs").textContent = "0 / 8";
+  buildGrid();
+}
+
+buildGrid();
+</script>
+</body>
+</html>
